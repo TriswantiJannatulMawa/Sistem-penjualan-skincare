@@ -10,6 +10,7 @@ $current = basename($_SERVER['PHP_SELF']);
     <li><a href="pesanan_user.php" <?= $current == 'pesanan_user.php' ? 'class="active"' : '' ?>>Pesanan Saya</a></li>
     <li><a href="booking_konsul.php" <?= $current == 'booking_konsul.php' ? 'class="active"' : '' ?>>Booking Konsultasi</a></li>
     <li><a href="riwayat_konsul.php" <?= $current == 'riwayat_konsul.php' ? 'class="active"' : '' ?>>Riwayat Konsultasi</a></li>
-    <li><a href="profil.php" <?= $current == 'profil.php' ? 'class="active"' : '' ?>>Profil</a></li>
+    <li><a href="pengiriman_user.php" <?= $current == 'pengiriman_user.php' ? 'class="active"' : '' ?>>Pengiriman</a></li>
+    <li><a href="login.php" <?= $current == 'login.php' ? 'class="active"' : '' ?>>Logout</a></li>
   </ul>
 </div>

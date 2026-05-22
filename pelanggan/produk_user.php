@@ -9,9 +9,7 @@ if (!isset($_SESSION['user']) || $_SESSION['role'] !== 'pelanggan') {
 include '../includes/conn.php';
 
 
-
 // SEARCH PRODUK
-
 $search = $_GET['search'] ?? '';
 
 if($search != ''){
@@ -174,9 +172,13 @@ body{
     margin-top:auto;
 }
 
+.action-buttons form{
+    flex:1;
+}
+
 .btn-beli,
 .btn-keranjang{
-    flex:1;
+    width:100%;
     padding:12px;
     border-radius:12px;
     font-size:14px;
@@ -310,7 +312,7 @@ body{
 
 
                     <!-- KERANJANG -->
-                    <form action="tambah_keranjang.php" method="POST">
+                    <form action="keranjang.php" method="POST">
 
                         <input
                             type="hidden"

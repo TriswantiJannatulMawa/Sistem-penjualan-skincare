@@ -1,8 +1,11 @@
 <?php
 session_start();
 
-// Proteksi halaman pelanggan
-if (!isset($_SESSION['user']) || $_SESSION['role'] !== 'pelanggan') {
+// PROTEKSI HALAMAN
+if (
+    !isset($_SESSION['user']) ||
+    $_SESSION['role'] !== 'pelanggan'
+){
     header("Location: ../login.php");
     exit;
 }
@@ -11,12 +14,143 @@ include '../includes/conn.php';
 
 $id_pelanggan = $_SESSION['id_pelanggan'];
 
-// Ambil data keranjang
+
+// ======================================
+// TAMBAH KE KERANJANG
+// ======================================
+if(isset($_POST['id_produk'])){
+
+    $id_produk = $_POST['id_produk'];
+
+    // CEK PRODUK SUDAH ADA ATAU BELUM
+    $cek = mysqli_query($conn, "
+        SELECT *
+        FROM keranjang
+        WHERE
+            id_pelanggan='$id_pelanggan'
+            AND id_produk='$id_produk'
+    ");
+
+    // JIKA SUDAH ADA → TAMBAH JUMLAH
+    if(mysqli_num_rows($cek) > 0){
+
+        mysqli_query($conn, "
+            UPDATE keranjang
+            SET jumlah = jumlah + 1
+            WHERE
+                id_pelanggan='$id_pelanggan'
+                AND id_produk='$id_produk'
+        ");
+
+    }else{
+
+        // JIKA BELUM ADA → INSERT
+        mysqli_query($conn, "
+            INSERT INTO keranjang
+            (
+                id_pelanggan,
+                id_produk,
+                jumlah
+            )
+            VALUES
+            (
+                '$id_pelanggan',
+                '$id_produk',
+                1
+            )
+        ");
+    }
+
+    header("Location: keranjang.php");
+    exit;
+}
+
+// ======================================
+// TAMBAH JUMLAH
+// ======================================
+if(isset($_GET['tambah'])){
+
+    $id_keranjang = $_GET['tambah'];
+
+    mysqli_query($conn, "
+        UPDATE keranjang
+        SET jumlah = jumlah + 1
+        WHERE id_keranjang='$id_keranjang'
+    ");
+
+    header("Location: keranjang.php");
+    exit;
+}
+
+
+// ======================================
+// KURANG JUMLAH
+// ======================================
+if(isset($_GET['kurang'])){
+
+    $id_keranjang = $_GET['kurang'];
+
+    // AMBIL JUMLAH SEKARANG
+    $cek = mysqli_query($conn, "
+        SELECT jumlah
+        FROM keranjang
+        WHERE id_keranjang='$id_keranjang'
+    ");
+
+    $dataJumlah = mysqli_fetch_assoc($cek);
+
+    if($dataJumlah['jumlah'] > 1){
+
+        mysqli_query($conn, "
+            UPDATE keranjang
+            SET jumlah = jumlah - 1
+            WHERE id_keranjang='$id_keranjang'
+        ");
+
+    }else{
+
+        // kalau jumlah tinggal 1 → hapus
+        mysqli_query($conn, "
+            DELETE FROM keranjang
+            WHERE id_keranjang='$id_keranjang'
+        ");
+    }
+
+    header("Location: keranjang.php");
+    exit;
+}
+
+// ======================================
+// HAPUS ITEM
+// ======================================
+if(isset($_GET['hapus'])){
+
+    $id_keranjang = $_GET['hapus'];
+
+    mysqli_query($conn, "
+        DELETE FROM keranjang
+        WHERE id_keranjang='$id_keranjang'
+    ");
+
+    header("Location: keranjang.php");
+    exit;
+}
+
+
+// ======================================
+// AMBIL DATA KERANJANG
+// ======================================
 $data = mysqli_query($conn, "
-    SELECT k.*, p.nama_produk, p.harga, p.gambar
+    SELECT
+        k.*,
+        p.nama_produk,
+        p.harga,
+        p.gambar
     FROM keranjang k
-    JOIN produk p ON k.id_produk = p.id_produk
-    WHERE k.id_pelanggan = '$id_pelanggan'
+    JOIN produk p
+    ON k.id_produk = p.id_produk
+    WHERE k.id_pelanggan='$id_pelanggan'
+    ORDER BY k.id_keranjang DESC
 ");
 ?>
 
@@ -137,6 +271,16 @@ body{
     text-align:right;
 }
 
+.btn-hapus{
+    background:#ffe8ee;
+    color:#ff4f81;
+    padding:10px 14px;
+    border-radius:10px;
+    text-decoration:none;
+    font-size:13px;
+    font-weight:600;
+}
+
 .summary-box{
     background:white;
     padding:30px;
@@ -232,8 +376,9 @@ body{
     <!-- LIST PRODUK -->
     <div class="cart-items">
 
-        <?php while($row = mysqli_fetch_assoc($data)): 
+        <?php while($row = mysqli_fetch_assoc($data)): ?>
 
+        <?php
             $subtotal = $row['harga'] * $row['jumlah'];
         ?>
 
@@ -245,7 +390,6 @@ body{
                 name="pilih_produk[]"
                 value="<?= $row['id_produk']; ?>"
                 class="checkbox-item pilih-item"
-
                 data-harga="<?= $subtotal; ?>"
                 data-jumlah="<?= $row['jumlah']; ?>"
             >
@@ -266,9 +410,54 @@ body{
             </div>
 
             <!-- JUMLAH -->
-            <div class="cart-qty">
+            <div class="cart-qty" style="
+                display:flex;
+                align-items:center;
+                gap:10px;
+            ">
 
-                x<?= $row['jumlah']; ?>
+                <!-- MINUS -->
+                <a href="?kurang=<?= $row['id_keranjang']; ?>"
+                style="
+                background:#ffe8ee;
+                color:#ff4f81;
+                width:30px;
+                height:30px;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                border-radius:8px;
+                text-decoration:none;
+                font-weight:bold;
+                ">
+                    -
+                </a>
+
+                <!-- JUMLAH -->
+                <span style="
+                    min-width:20px;
+                    text-align:center;
+                    font-weight:600;
+                ">
+                    <?= $row['jumlah']; ?>
+                </span>
+
+                <!-- PLUS -->
+                <a href="?tambah=<?= $row['id_keranjang']; ?>"
+                style="
+                background:#ff4f81;
+                color:white;
+                width:30px;
+                height:30px;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                border-radius:8px;
+                text-decoration:none;
+                font-weight:bold;
+                ">
+                    +
+                </a>
 
             </div>
 
@@ -278,6 +467,14 @@ body{
                 Rp <?= number_format($subtotal,0,',','.'); ?>
 
             </div>
+
+            <!-- HAPUS -->
+            <a
+                href="?hapus=<?= $row['id_keranjang']; ?>"
+                class="btn-hapus"
+            >
+                Hapus
+            </a>
 
         </div>
 
@@ -322,10 +519,9 @@ body{
 
         </div>
 
-        <form action="check_out.php" method="POST"> 
-          <input type="hidden" name="total_belanja" value="<?= $total; ?>"> 
-          <button class="btn-checkout">Lanjut ke Pembayaran</button> 
-        </form>
+        <button class="btn-checkout">
+            Lanjut ke Pembayaran
+        </button>
 
     </div>
 
@@ -395,6 +591,7 @@ function hitungTotal(){
             total += parseInt(box.dataset.harga);
 
             item += parseInt(box.dataset.jumlah);
+
         }
 
     });
@@ -425,6 +622,7 @@ formCheckout.addEventListener('submit', function(e){
         if(box.checked){
 
             adaDipilih = true;
+
         }
 
     });
@@ -434,6 +632,7 @@ formCheckout.addEventListener('submit', function(e){
         e.preventDefault();
 
         alert('Pilih minimal 1 produk terlebih dahulu!');
+
     }
 
 });

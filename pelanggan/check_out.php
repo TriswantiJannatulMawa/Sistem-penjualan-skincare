@@ -10,6 +10,14 @@ if(!isset($_SESSION['id_pelanggan'])){
 
 $id_pelanggan = $_SESSION['id_pelanggan'];
 
+$user = mysqli_query($conn, "
+    SELECT *
+    FROM pelanggan
+    WHERE id_pelanggan='$id_pelanggan'
+");
+
+$data_user = mysqli_fetch_assoc($user);
+
 $items = [];
 $total_bayar = 0;
 
@@ -267,6 +275,91 @@ body{
 
 </style>
 
+<script>
+
+let harga = [
+<?php
+foreach($items as $item){
+    echo $item['harga'] . ",";
+}
+?>
+];
+
+function formatRupiah(angka){
+    return new Intl.NumberFormat('id-ID').format(angka);
+}
+
+function updateSubtotal(input, hargaItem, index){
+
+    let jumlah = parseInt(input.value);
+
+    let subtotal = jumlah * hargaItem;
+
+    document.getElementById(
+        'subtotal'+index
+    ).innerHTML =
+    'Rp ' + formatRupiah(subtotal);
+
+    updateTotal();
+}
+
+function updateTotal(){
+
+    let inputs = document.getElementsByName('jumlah[]');
+
+    let total = 0;
+
+    for(let i=0; i<inputs.length; i++){
+
+        total += parseInt(inputs[i].value) * harga[i];
+    }
+
+    document.getElementById(
+        'grandTotal'
+    ).innerHTML =
+    'Rp ' + formatRupiah(total);
+
+    document.getElementById(
+        'totalHargaInput'
+    ).value = total;
+}
+
+function tambahJumlah(index, hargaItem){
+
+let input = document.getElementById(
+    'jumlah'+index
+);
+
+let jumlah = parseInt(input.value);
+
+jumlah++;
+
+input.value = jumlah;
+
+updateSubtotal(input, hargaItem, index);
+}
+
+
+function kurangJumlah(index, hargaItem){
+
+let input = document.getElementById(
+    'jumlah'+index
+);
+
+let jumlah = parseInt(input.value);
+
+if(jumlah > 1){
+
+    jumlah--;
+
+    input.value = jumlah;
+
+    updateSubtotal(input, hargaItem, index);
+}
+}
+
+</script>
+
 </head>
 
 <body>
@@ -299,7 +392,7 @@ body{
 
                 <?php if(count($items) > 0): ?>
 
-                    <?php foreach($items as $item): ?>
+                    <?php foreach($items as $key => $item): ?>
 
                     <div class="product-item">
 
@@ -311,14 +404,78 @@ body{
                                 <?= $item['nama_produk']; ?>
                             </h4>
 
-                            <p>
-                                <?= $item['jumlah']; ?> x
-                                Rp <?= number_format($item['harga'],0,',','.'); ?>
-                            </p>
+                            <div style="
+                                display:flex;
+                                align-items:center;
+                                gap:10px;
+                                margin-top:10px;
+                            ">
+
+                                <!-- MINUS -->
+                                <button
+                                    type="button"
+                                    onclick="kurangJumlah(<?= $key; ?>, <?= $item['harga']; ?>)"
+                                    style="
+                                        width:32px;
+                                        height:32px;
+                                        border:none;
+                                        border-radius:8px;
+                                        background:#ffe8ee;
+                                        color:#ff4f81;
+                                        font-size:18px;
+                                        cursor:pointer;
+                                        font-weight:bold;
+                                    "
+                                >
+                                    -
+                                </button>
+
+                                <!-- INPUT -->
+                                <input
+                                    type="text"
+                                    name="jumlah[]"
+                                    id="jumlah<?= $key; ?>"
+                                    value="<?= $item['jumlah']; ?>"
+                                    readonly
+                                    style="
+                                        width:45px;
+                                        text-align:center;
+                                        border:none;
+                                        background:#fbf6f8;
+                                        border-radius:8px;
+                                        padding:8px;
+                                        font-weight:600;
+                                    "
+                                >
+
+                                <!-- PLUS -->
+                                <button
+                                    type="button"
+                                    onclick="tambahJumlah(<?= $key; ?>, <?= $item['harga']; ?>)"
+                                    style="
+                                        width:32px;
+                                        height:32px;
+                                        border:none;
+                                        border-radius:8px;
+                                        background:#ff4f81;
+                                        color:white;
+                                        font-size:18px;
+                                        cursor:pointer;
+                                        font-weight:bold;
+                                    "
+                                >
+                                    +
+                                </button>
+
+                                <span>
+                                    x Rp <?= number_format($item['harga'],0,',','.'); ?>
+                                </span>
+
+                            </div>
 
                         </div>
 
-                        <div class="product-price">
+                        <div class="product-price" id="subtotal<?= $key; ?>">
 
                             Rp <?= number_format(
                                 $item['harga'] * $item['jumlah'],
@@ -337,12 +494,6 @@ body{
                         type="hidden"
                         name="id_produk[]"
                         value="<?= $item['id_produk']; ?>"
-                    >
-
-                    <input
-                        type="hidden"
-                        name="jumlah[]"
-                        value="<?= $item['jumlah']; ?>"
                     >
 
                     <input
@@ -408,7 +559,7 @@ body{
 
                         <span>Total</span>
 
-                        <span>
+                        <span id="grandTotal">
 
                             Rp <?= number_format(
                                 $total_bayar,
@@ -436,10 +587,39 @@ body{
                 <input
                     type="hidden"
                     name="total_harga"
+                    id="totalHargaInput"
                     value="<?= $total_bayar; ?>"
                 >
 
+                <div style="margin-top:20px;">
 
+                    <label style="
+                        font-weight:600;
+                        color:#1a0a12;
+                        display:block;
+                        margin-bottom:10px;
+                    ">
+                        Alamat Pengiriman
+                    </label>
+
+                    <textarea
+                        name="alamat"
+                        required
+                        style="
+                            width:100%;
+                            height:120px;
+                            padding:15px;
+                            border-radius:16px;
+                            border:1px solid #f0dde5;
+                            outline:none;
+                            resize:none;
+                            font-family:'DM Sans',sans-serif;
+                            margin-top:10px;
+                        "
+                    ><?= $data_user['alamat']; ?>
+                    </textarea>
+
+                    </div>
                 <div class="payment-box">
 
                     <h5>Transfer Bank</h5>

@@ -10,8 +10,8 @@ if(!isset($_SESSION['id_pelanggan'])){
 
 $id_pelanggan = $_SESSION['id_pelanggan'];
 
-$total   = $_POST['total_harga'] ?? 0;
-$metode  = $_POST['metode_pembayaran'] ?? 'Transfer Bank';
+$total  = $_POST['total_harga'] ?? 0;
+$metode = "Transfer Bank";
 
 if($total <= 0){
     die("Checkout gagal");
@@ -48,6 +48,28 @@ mysqli_query($conn, "
 
 $id_transaksi = mysqli_insert_id($conn);
 
+// ======================================
+// SIMPAN DATA PENGIRIMAN
+// ======================================
+
+
+$alamat = $_POST['alamat'] ?? 'Alamat belum diisi';
+
+mysqli_query($conn, "
+    INSERT INTO pengiriman
+    (
+        id_transaksi,
+        alamat_tujuan,
+        status_pengiriman
+    )
+    VALUES
+    (
+        '$id_transaksi',
+        '$alamat',
+        'Belum Diproses'
+    )
+");
+
 
 // ======================================
 // DETAIL TRANSAKSI
@@ -58,40 +80,40 @@ foreach($_POST['id_produk'] as $key => $id_produk){
 
     $harga = $_POST['harga_satuan'][$key];
 
-    // ==============================
-    // SIMPAN DETAIL TRANSAKSI
-    // ==============================
+    $subtotal = $jumlah * $harga;
+
+    // SIMPAN DETAIL
     mysqli_query($conn, "
         INSERT INTO detail_transaksi
         (
             id_transaksi,
             id_produk,
             jumlah,
-            harga
+            harga_satuan,
+            subtotal
         )
         VALUES
         (
             '$id_transaksi',
             '$id_produk',
             '$jumlah',
-            '$harga'
+            '$harga',
+            '$subtotal'
         )
     ");
 
-
-    // ==============================
+    // ======================================
     // UPDATE STOK PRODUK
-    // ==============================
+    // ======================================
     mysqli_query($conn, "
         UPDATE produk
         SET stok = stok - $jumlah
         WHERE id_produk='$id_produk'
     ");
 
-
-    // ==============================
+    // ======================================
     // HAPUS DARI KERANJANG
-    // ==============================
+    // ======================================
     mysqli_query($conn, "
         DELETE FROM keranjang
         WHERE
