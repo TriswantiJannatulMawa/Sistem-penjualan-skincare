@@ -84,6 +84,7 @@ body{
     font-family:'DM Sans',sans-serif;
     background-color:#fbf6f8;
     display:flex;
+    margin: 0;
 }
 
 .main{
@@ -91,6 +92,7 @@ body{
     padding:40px;
     height:100vh;
     overflow-y:auto;
+    box-sizing: border-box;
 }
 
 /* TOPBAR */
@@ -106,6 +108,7 @@ body{
     font-size:28px;
     color:#1a0a12;
     margin-bottom:6px;
+    margin-top: 0;
 }
 
 .header-text p{
@@ -166,6 +169,7 @@ body{
     font-family:'Playfair Display',serif;
     font-size:18px;
     color:#1a0a12;
+    margin: 0;
 }
 
 table{
@@ -227,11 +231,85 @@ tbody tr:hover{
     background:#fdf2f6;
     color:#ff4f81;
     transition:0.3s;
+    display: inline-block;
 }
 
 .btn-detail:hover{
     background:#ff4f81;
     color:white;
+}
+
+/* STYLING PREVIEW BUKTI PEMBAYARAN */
+.img-bukti-thumb {
+    width: 45px;
+    height: 45px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid #f0dde5;
+    cursor: pointer;
+    transition: 0.2s ease-in-out;
+}
+
+.img-bukti-thumb:hover {
+    transform: scale(1.1);
+    box-shadow: 0 4px 10px rgba(255, 79, 129, 0.15);
+}
+
+/* BLUR BACKGROUND MODAL POPUP */
+.modal-pembayaran {
+    display: none; 
+    position: fixed; 
+    z-index: 9999; 
+    padding-top: 80px; 
+    left: 0;
+    top: 0;
+    width: 100%; 
+    height: 100%; 
+    overflow: auto; 
+    background-color: rgba(26, 10, 18, 0.6); 
+    backdrop-filter: blur(5px);
+}
+
+.modal-content-wrapper {
+    margin: auto;
+    display: block;
+    max-width: 450px;
+    background: white;
+    padding: 15px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    animation: zoomEffect 0.3s ease;
+    position: relative;
+}
+
+.modal-content-wrapper img {
+    width: 100%;
+    height: auto;
+    max-height: 70vh;
+    object-fit: contain;
+    border-radius: 12px;
+}
+
+@keyframes zoomEffect {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+.close-modal {
+    position: absolute;
+    top: -15px;
+    right: -15px;
+    color: white;
+    font-size: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    background: #ff4f81;
+    width: 35px;
+    height: 35px;
+    line-height: 32px;
+    text-align: center;
+    border-radius: 50%;
+    box-shadow: 0 4px 10px rgba(255,79,129,0.3);
 }
 
 </style>
@@ -270,12 +348,13 @@ tbody tr:hover{
         <table>
             <thead>
                 <tr>
-                    <th width="15%">ID Transaksi</th>
-                    <th width="20%">Tanggal</th>
-                    <th width="25%">Nama Pelanggan</th>
+                    <th width="12%">ID Transaksi</th>
+                    <th width="18%">Tanggal</th>
+                    <th width="22%">Nama Pelanggan</th>
                     <th width="15%">Total Tagihan</th>
-                    <th width="15%">Status</th>
-                    <th width="10%">Aksi</th>
+                    <th width="13%">Bukti</th> <!-- Kolom Bukti Baru -->
+                    <th width="12%">Status</th>
+                    <th width="8%">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -333,6 +412,23 @@ tbody tr:hover{
                     </td>
                     ";
 
+                    // AMBIL DAN TAMPILKAN BUKTI TRANSFER
+                    echo "<td>";
+                    if(!empty($row['bukti_pembayaran'])){
+                        // Path disesuaikan ke folder assets/bukti/
+                        $path_gambar = "../assets/bukti/" . $row['bukti_pembayaran']; 
+                        echo "
+                        <img 
+                            src='{$path_gambar}' 
+                            class='img-bukti-thumb' 
+                            alt='Struk'
+                            onclick='bukaPreview(\"{$path_gambar}\")'
+                        >";
+                    } else {
+                        echo "<span style='color:#a08892; font-style:italic; font-size:12px;'>Belum Upload</span>";
+                    }
+                    echo "</td>";
+
                     // STATUS
                     echo "
                     <td>
@@ -359,7 +455,7 @@ tbody tr:hover{
                     }else{
 
                         echo "
-                        <span style='color:#2ecc71; font-weight:600;'>
+                        <span style='color:#2ecc71; font-weight:600; white-space:nowrap;'>
                             Sudah Lunas
                         </span>
                         ";
@@ -374,7 +470,7 @@ tbody tr:hover{
 
                 echo "
                 <tr>
-                    <td colspan='6' style='text-align:center; color:#888; padding:30px;'>
+                    <td colspan='7' style='text-align:center; color:#888; padding:30px;'>
                         Data transaksi tidak ditemukan.
                     </td>
                 </tr>
@@ -385,6 +481,26 @@ tbody tr:hover{
         </table>
     </div>
 </div>
+
+<!-- CONTAINER ELEMENT MODAL (POPUP HIDDEN) -->
+<div id="modalPreviewBox" class="modal-pembayaran" onclick="tutupPreview()">
+    <div class="modal-content-wrapper" onclick="event.stopPropagation()">
+        <span class="close-modal" onclick="tutupPreview()">&times;</span>
+        <img id="imgSourceTarget" src="" alt="Bukti Transfer Penuh">
+    </div>
+</div>
+
+<!-- SCRIPT PENGGERAK MODAL POPUP -->
+<script>
+function bukaPreview(lokasiGambar) {
+    document.getElementById("modalPreviewBox").style.display = "block";
+    document.getElementById("imgSourceTarget").src = lokasiGambar;
+}
+
+function tutupPreview() {
+    document.getElementById("modalPreviewBox").style.display = "none";
+}
+</script>
 
 </body>
 </html>

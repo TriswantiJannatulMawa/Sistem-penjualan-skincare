@@ -10,8 +10,22 @@ if (!isset($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
 include '../includes/conn.php';
 
 
+// ========================================================
+// OTOMATISASI UPDATE ATRIBUT KETERANGAN DI DATABASE
+// ========================================================
+date_default_timezone_set('Asia/Jakarta');
+$waktu_sekarang_db = date('Y-m-d H:i:s');
+
+mysqli_query($conn, "
+    UPDATE jadwal 
+    SET keterangan = 'Selesai' 
+    WHERE CONCAT(tanggal, ' ', jam_mulai) < '$waktu_sekarang_db' 
+    AND (keterangan = 'Aktif' OR keterangan IS NULL)
+");
+
+
 // =======================
-// UPDATE STATUS SELESAI
+// UPDATE STATUS BOOKING
 // =======================
 if(isset($_GET['selesai'])){
 
@@ -34,12 +48,13 @@ if(isset($_GET['selesai'])){
 if(isset($_POST['simpan_jadwal'])){
 
     $tanggal = $_POST['tanggal'];
-    $jam = $_POST['jam'];
+    $jam_mulai = $_POST['jam_mulai'];
+    $jam_selesai = $_POST['jam_selesai']; 
     $konsultan = $_POST['konsultan'];
 
     mysqli_query($conn, "
-        INSERT INTO jadwal (tanggal, jam_mulai, konsultan)
-        VALUES ('$tanggal', '$jam', '$konsultan')
+        INSERT INTO jadwal (tanggal, jam_mulai, jam_selesai, konsultan, keterangan)
+        VALUES ('$tanggal', '$jam_mulai', '$jam_selesai', '$konsultan', 'Aktif')
     ");
 
     header("Location: konsultasi.php");
@@ -48,13 +63,13 @@ if(isset($_POST['simpan_jadwal'])){
 
 
 // =======================
-// DATA BOOKING PELANGGAN
+// DATA BOOKING PELANGGAN (UPDATED: JOIN KE JADWAL)
 // =======================
 $booking = mysqli_query($conn, "
-    SELECT b.*, p.nama as nama_pelanggan
+    SELECT b.*, p.nama as nama_pelanggan, j.tanggal, j.jam_mulai, j.jam_selesai
     FROM booking b
-    JOIN pelanggan p 
-    ON b.id_pelanggan = p.id_pelanggan
+    JOIN pelanggan p ON b.id_pelanggan = p.id_pelanggan
+    LEFT JOIN jadwal j ON b.id_jadwal = j.id_jadwal
     ORDER BY b.id_booking DESC
 ");
 
@@ -64,7 +79,7 @@ $booking = mysqli_query($conn, "
 // =======================
 $jadwal = mysqli_query($conn, "
     SELECT * FROM jadwal
-    ORDER BY tanggal ASC
+    ORDER BY tanggal ASC, jam_mulai ASC
 ");
 ?>
 
@@ -83,11 +98,11 @@ $jadwal = mysqli_query($conn, "
 <link rel="stylesheet" href="../assets/css/sidebar.css">
 
 <style>
-
 body{
     font-family:'DM Sans',sans-serif;
     background:#fbf6f8;
     display:flex;
+    margin: 0;
 }
 
 .main{
@@ -95,12 +110,14 @@ body{
     padding:40px;
     height:100vh;
     overflow-y:auto;
+    box-sizing: border-box;
 }
 
 .header-text h1{
     font-family:'Playfair Display',serif;
     font-size:30px;
     color:#1a0a12;
+    margin: 0;
 }
 
 .header-text p{
@@ -163,13 +180,15 @@ td{
 .btn-jadwal{
     background:#ff4f87;
     color:white;
-    padding:10px 16px;
+    padding:12px 20px;
     border-radius:10px;
     text-decoration:none;
-    font-size:13px;
+    font-size:14px;
     font-weight:600;
     border:none;
     cursor:pointer;
+    width: 100%;
+    transition: 0.2s;
 }
 
 .btn-jadwal:hover{
@@ -184,6 +203,15 @@ td{
     box-shadow:0 4px 15px rgba(0,0,0,0.03);
 }
 
+.form-row {
+    display: flex;
+    gap: 20px;
+}
+
+.form-group {
+    flex: 1;
+}
+
 .form-box input{
     width:100%;
     padding:12px;
@@ -191,6 +219,7 @@ td{
     border-radius:12px;
     margin-top:8px;
     margin-bottom:18px;
+    box-sizing: border-box;
 }
 
 .form-box label{
@@ -214,7 +243,6 @@ td{
 .btn-selesai:hover{
     background:#e63f75;
 }
-
 </style>
 </head>
 
@@ -242,18 +270,22 @@ td{
             <label>Tanggal Konsultasi</label>
             <input type="date" name="tanggal" required>
 
-            <label>Jam Konsultasi</label>
-            <input type="time" name="jam" required>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Jam Mulai</label>
+                    <input type="time" name="jam_mulai" required>
+                </div>
+                <div class="form-group">
+                    <label>Jam Selesai</label>
+                    <input type="time" name="jam_selesai" required>
+                </div>
+            </div>
 
             <label>Nama Konsultan</label>
             <input type="text" name="konsultan" required>
 
-            <button type="submit"
-                    name="simpan_jadwal"
-                    class="btn-jadwal">
-
+            <button type="submit" name="simpan_jadwal" class="btn-jadwal">
                 Simpan Jadwal
-
             </button>
 
         </form>
@@ -273,10 +305,11 @@ td{
 
             <thead>
                 <tr>
-                    <th>No</th>
-                    <th>Tanggal</th>
-                    <th>Jam</th>
-                    <th>Konsultan</th>
+                    <th width="10%">No</th>
+                    <th width="25%">Tanggal</th>
+                    <th width="25%">Waktu / Jam</th>
+                    <th width="25%">Konsultan</th>
+                    <th width="15%">Keterangan</th>
                 </tr>
             </thead>
 
@@ -288,19 +321,48 @@ td{
                 $no = 1;
 
                 while($j = mysqli_fetch_assoc($jadwal)){
+                    $mulai = date('H:i', strtotime($j['jam_mulai']));
+                    $selesai = !empty($j['jam_selesai']) ? date('H:i', strtotime($j['jam_selesai'])) : '--:--';
+                    
+                    // Bersihkan teks keterangan dari spasi liar luar dalam
+                    $keterangan_db = trim($j['keterangan'] ?? ''); 
+                    $keterangan_bersih = strtolower($keterangan_db);
+
+                    // Pengecekan status untuk warna badge & kotak jam
+                    if ($keterangan_bersih == 'aktif' || $keterangan_bersih == '') {
+                        $text_tampil = 'Aktif';
+                        $style_badge = 'background: #eaffea; color: #2ecc71;'; 
+                        $style_jam = 'background: #fff0f5; color: #ff4f81;'; // Warna pink untuk jadwal aktif
+                        $style_row = '';
+                    } else {
+                        $text_tampil = 'Terlewat / Selesai';
+                        $style_badge = 'background: #f0f0f0; color: #777;'; 
+                        $style_jam = 'background: #eee; color: #888;'; // Warna abu-abu untuk jadwal selesai
+                        $style_row = 'color: #999;'; 
+                    }
             ?>
 
-                <tr>
+                <tr style="<?= $style_row; ?>">
 
                     <td><?= $no++; ?></td>
 
                     <td>
-                        <?= date('d M Y', strtotime($j['tanggal'])); ?>
+                        <strong><?= date('d M Y', strtotime($j['tanggal'])); ?></strong>
                     </td>
 
-                    <td><?= $j['jam_mulai']; ?></td>
+                    <td>
+                        <span style="<?= $style_jam; ?> padding: 4px 10px; border-radius: 6px; font-weight: 600;">
+                            <?= $mulai; ?> - <?= $selesai; ?> WIB
+                        </span>
+                    </td>
 
-                    <td><?= $j['konsultan']; ?></td>
+                    <td><?= htmlspecialchars($j['konsultan'] ?? ''); ?></td>
+
+                    <td>
+                        <span class="badge" style="<?= $style_badge; ?>">
+                            <?= $text_tampil; ?>
+                        </span>
+                    </td>
 
                 </tr>
 
@@ -311,7 +373,7 @@ td{
 
                 echo "
                 <tr>
-                    <td colspan='4' style='text-align:center;'>
+                    <td colspan='5' style='text-align:center; padding: 25px; color: #999;'>
                         Belum ada jadwal konsultasi.
                     </td>
                 </tr>";
@@ -326,7 +388,7 @@ td{
 
 
 
-    <!-- DATA BOOKING -->
+    <!-- DATA BOOKING (UPDATED FOR IMAGE_DAF166.PNG) -->
     <div class="card-box">
 
         <div class="section-title">
@@ -337,9 +399,10 @@ td{
 
             <thead>
                 <tr>
-                    <th>No</th>
-                    <th>Nama Pelanggan</th>
-                    <th>Status</th>
+                    <th width="10%">No</th>
+                    <th width="35%">Nama Pelanggan</th>
+                    <th width="35%">Jadwal Booking</th> <!-- Kolom Baru -->
+                    <th width="20%">Status</th>
                 </tr>
             </thead>
 
@@ -352,15 +415,14 @@ td{
 
                 while($b = mysqli_fetch_assoc($booking)){
 
-                    $status = strtolower($b['status']);
+                    $status = strtolower($b['status'] ?? '');
 
                     if($status == 'selesai'){
-
                         $badge = 'badge-selesai';
-
+                        $style_jam_booking = 'background: #eee; color: #888;';
                     } else {
-
                         $badge = 'badge-menunggu';
+                        $style_jam_booking = 'background: #fff0f5; color: #ff4f81;';
                     }
             ?>
 
@@ -370,14 +432,27 @@ td{
 
                     <td>
                         <strong>
-                            <?= $b['nama_pelanggan']; ?>
+                            <?= htmlspecialchars($b['nama_pelanggan'] ?? ''); ?>
                         </strong>
+                    </td>
+
+                    <!-- Kolom Baru: Tanggal & Waktu Jam Booking -->
+                    <td>
+                        <?php if(!empty($b['tanggal'])) { ?>
+                            <strong><?= date('d M Y', strtotime($b['tanggal'])); ?></strong>
+                            <br>
+                            <span style="<?= $style_jam_booking; ?> padding: 2px 8px; border-radius: 6px; font-weight: 600; font-size: 12px; display: inline-block; margin-top: 4px;">
+                                <?= date('H:i', strtotime($b['jam_mulai'])); ?> - <?= !empty($b['jam_selesai']) ? date('H:i', strtotime($b['jam_selesai'])) : '--:--'; ?> WIB
+                            </span>
+                        <?php } else { ?>
+                            <span style="color: #999; font-style: italic;">Jadwal tidak ditemukan</span>
+                        <?php } ?>
                     </td>
 
                     <td>
 
                         <span class="badge <?= $badge; ?>">
-                            <?= $b['status']; ?>
+                            <?= $b['status'] ?? 'Menunggu'; ?>
                         </span>
 
                         <?php if($status != 'selesai'){ ?>
@@ -385,10 +460,9 @@ td{
                             <br>
 
                             <a href="?selesai=<?= $b['id_booking']; ?>"
-                               class="btn-selesai">
-
-                               Tandai Selesai
-
+                               class="btn-selesai"
+                               onclick="return confirm('Tandai konsultasi ini telah selesai?')">
+                                Tandai Selesai
                             </a>
 
                         <?php } ?>
@@ -404,7 +478,7 @@ td{
 
                 echo "
                 <tr>
-                    <td colspan='3' style='text-align:center;'>
+                    <td colspan='4' style='text-align:center; padding: 25px; color: #999;'>
                         Belum ada booking pelanggan.
                     </td>
                 </tr>";

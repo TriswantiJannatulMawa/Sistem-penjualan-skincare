@@ -32,6 +32,10 @@ $total_belanja = mysqli_fetch_assoc($q_belanja)['total'] ?? 0;
 // Total Konsultasi
 $q_konsul = mysqli_query($conn, "SELECT COUNT(*) as total FROM booking WHERE id_pelanggan = '$id_pelanggan'");
 $total_konsul = mysqli_fetch_assoc($q_konsul)['total'];
+
+// Tambahkan ini di bawah bagian $total_konsul
+$q_keranjang = mysqli_query($conn, "SELECT COUNT(*) as total FROM keranjang WHERE id_pelanggan = '$id_pelanggan'");
+$total_keranjang = mysqli_fetch_assoc($q_keranjang)['total'];
 ?>
 
 <!DOCTYPE html>
@@ -215,6 +219,10 @@ $total_konsul = mysqli_fetch_assoc($q_konsul)['total'];
     </div>
 
     <div class="stats-grid">
+     <div class="stat-card">
+        <h4>Di Keranjang</h4>
+        <p><?= $total_keranjang; ?></p>
+      </div>
       <div class="stat-card">
         <h4>Total Pesanan</h4>
         <p><?= $total_pesanan; ?></p>
@@ -224,13 +232,14 @@ $total_konsul = mysqli_fetch_assoc($q_konsul)['total'];
         <p><?= $pesanan_selesai; ?></p>
       </div>
       <div class="stat-card">
-        <h4>Total Belanja</h4>
-        <p style="color: #ff4f81;">Rp <?= number_format($total_belanja, 0, ',', '.'); ?></p>
-      </div>
-      <div class="stat-card">
         <h4>Konsultasi</h4>
         <p><?= $total_konsul; ?></p>
       </div>
+      <div class="stat-card">
+        <h4>Total Belanja</h4>
+        <p style="color: #ff4f81;">Rp <?= number_format($total_belanja, 0, ',', '.'); ?></p>
+      </div>
+      
     </div>
 
     <div class="content-section">
@@ -256,7 +265,7 @@ $total_konsul = mysqli_fetch_assoc($q_konsul)['total'];
       <div>
         <div class="promo-card">
           <h4>Butuh Konsultasi?</h4>
-          <p>Tanyakan masalah kulitmu langsung pada ahlinya secara gratis.</p>
+          <p>Tanyakan masalah kulitmu langsung pada ahlinya.</p>
           <a href="booking_konsul.php" class="btn-white">Booking Sekarang</a>
         </div>
       </div>
