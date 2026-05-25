@@ -8,6 +8,16 @@ if (!isset($_SESSION['id_pelanggan'])) {
     exit;
 }
 
+// Tambahkan di atas kode yang sudah ada:
+$id_produk = $_POST['id_produk'];
+$cek_stok = mysqli_query($conn, "SELECT stok FROM produk WHERE id_produk='$id_produk'");
+$p = mysqli_fetch_assoc($cek_stok);
+
+if($p['stok'] <= 0) {
+    echo "<script>alert('Produk habis!'); window.location='keranjang.php';</script>";
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['id_produk'])) {
     $id_pelanggan = $_SESSION['id_pelanggan'];
     $id_produk = $_POST['id_produk'];
