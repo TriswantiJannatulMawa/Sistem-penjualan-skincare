@@ -17,16 +17,26 @@ $data_user = mysqli_fetch_assoc($q_user);
 $nama_user = $data_user['nama'];
 
 // 2. Hitung Statistik Pelanggan
+// 2. Hitung Statistik Pelanggan
 // Total Pesanan
 $q_total_pesanan = mysqli_query($conn, "SELECT COUNT(*) as total FROM transaksi WHERE id_pelanggan = '$id_pelanggan'");
 $total_pesanan = mysqli_fetch_assoc($q_total_pesanan)['total'];
 
-// Pesanan Selesai
-$q_selesai = mysqli_query($conn, "SELECT COUNT(*) as total FROM transaksi WHERE id_pelanggan = '$id_pelanggan' AND status_pembayaran = 'Lunas'");
+// --- PERBAIKAN: Menggunakan JOIN karena status ada di tabel pengiriman ---
+// Asumsi: Tabel 'pengiriman' memiliki kolom 'id_transaksi' dan 'status_pengiriman'
+$q_selesai = mysqli_query($conn, "SELECT COUNT(*) as total 
+    FROM transaksi t
+    JOIN pengiriman p ON t.id_transaksi = p.id_transaksi 
+    WHERE t.id_pelanggan = '$id_pelanggan' 
+    AND p.status_pengiriman = 'Selesai'");
 $pesanan_selesai = mysqli_fetch_assoc($q_selesai)['total'];
 
-// Total Belanja
-$q_belanja = mysqli_query($conn, "SELECT SUM(total_harga) as total FROM transaksi WHERE id_pelanggan = '$id_pelanggan' AND status_pembayaran = 'Lunas'");
+// Total Belanja (Opsional: disesuaikan jika ingin menghitung hanya yang sudah selesai)
+$q_belanja = mysqli_query($conn, "SELECT SUM(t.total_harga) as total 
+    FROM transaksi t
+    JOIN pengiriman p ON t.id_transaksi = p.id_transaksi 
+    WHERE t.id_pelanggan = '$id_pelanggan' 
+    AND p.status_pengiriman = 'Selesai'");
 $total_belanja = mysqli_fetch_assoc($q_belanja)['total'] ?? 0;
 
 // Total Konsultasi

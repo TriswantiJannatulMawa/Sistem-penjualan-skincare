@@ -11,14 +11,20 @@ if(isset($_POST['simpan'])){
     $nomor_resi         = $_POST['nomor_resi'];
     $status_pengiriman  = $_POST['status_pengiriman'];
 
-    mysqli_query($conn, "
-        UPDATE pengiriman
-        SET jasa_kirim='$jasa_kirim',
-            nomor_resi='$nomor_resi',
-            status_pengiriman='$status_pengiriman',
-            tanggal_kirim=NOW()
-        WHERE id_pengiriman='$id_pengiriman'
-    ");
+    // PROTEKSI: Cek status di database sebelum update
+    $cek_status = mysqli_query($conn, "SELECT status_pengiriman FROM pengiriman WHERE id_pengiriman = '$id_pengiriman'");
+    $data_cek = mysqli_fetch_assoc($cek_status);
+
+    if ($data_cek['status_pengiriman'] !== 'Selesai') {
+        mysqli_query($conn, "
+            UPDATE pengiriman
+            SET jasa_kirim='$jasa_kirim',
+                nomor_resi='$nomor_resi',
+                status_pengiriman='$status_pengiriman',
+                tanggal_kirim=NOW()
+            WHERE id_pengiriman='$id_pengiriman'
+        ");
+    }
 
     header("Location: pengiriman.php");
     exit;
@@ -74,7 +80,7 @@ $data = mysqli_query($conn, "
 
     <?php if(mysqli_num_rows($data) > 0): ?>
         <?php while($row = mysqli_fetch_assoc($data)): 
-            // Logika Resi Otomatis: Jika kosong, buat format MB-131 + 5 digit ID
+            $is_selesai = ($row['status_pengiriman'] == 'Selesai');
             $resi_otomatis = !empty($row['nomor_resi']) ? $row['nomor_resi'] : 'MB-131' . str_pad($row['id_pengiriman'], 5, '0', STR_PAD_LEFT);
         ?>
         <div class="card">
@@ -94,7 +100,7 @@ $data = mysqli_query($conn, "
                 <div class="form-grid">
                     <div class="input-group">
                         <label>Jasa Kirim</label>
-                        <select name="jasa_kirim" required>
+                        <select name="jasa_kirim" <?= $is_selesai ? 'disabled' : 'required'; ?>>
                             <option value="JNE" <?= $row['jasa_kirim'] == 'JNE' ? 'selected' : ''; ?>>JNE</option>
                             <option value="J&T" <?= $row['jasa_kirim'] == 'J&T' ? 'selected' : ''; ?>>J&T</option>
                             <option value="SiCepat" <?= $row['jasa_kirim'] == 'SiCepat' ? 'selected' : ''; ?>>SiCepat</option>
@@ -108,7 +114,7 @@ $data = mysqli_query($conn, "
 
                     <div class="input-group">
                         <label>Status Pengiriman</label>
-                        <select name="status_pengiriman">
+                        <select name="status_pengiriman" <?= $is_selesai ? 'disabled' : ''; ?>>
                             <option value="Belum Diproses" <?= $row['status_pengiriman'] == 'Belum Diproses' ? 'selected' : ''; ?>>Belum Diproses</option>
                             <option value="Diproses" <?= $row['status_pengiriman'] == 'Diproses' ? 'selected' : ''; ?>>Diproses</option>
                             <option value="Dikirim" <?= $row['status_pengiriman'] == 'Dikirim' ? 'selected' : ''; ?>>Dikirim</option>
@@ -116,7 +122,12 @@ $data = mysqli_query($conn, "
                         </select>
                     </div>
                 </div>
-                <button type="submit" name="simpan" class="btn-simpan">Simpan Pengiriman</button>
+                
+                <?php if (!$is_selesai): ?>
+                    <button type="submit" name="simpan" class="btn-simpan">Simpan Pengiriman</button>
+                <?php else: ?>
+                    <button type="button" class="btn-simpan" style="background:#ccc; cursor:not-allowed;" disabled>Pesanan Sudah Selesai</button>
+                <?php endif; ?>
             </form>
         </div>
         <?php endwhile; ?>
