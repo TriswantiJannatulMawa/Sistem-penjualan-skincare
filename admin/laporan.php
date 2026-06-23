@@ -349,9 +349,7 @@ td{
 <body>
 
 <!-- SIDEBAR -->
-<div class="sidebar">
-    <?php include '../includes/sidebar_admin.php'; ?>
-</div>
+<?php include '../includes/sidebar_admin.php'; ?>
 
 <div class="main">
 

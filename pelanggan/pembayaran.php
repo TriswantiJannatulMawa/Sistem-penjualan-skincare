@@ -119,6 +119,12 @@ input[type=file]{
 
     </form>
 
+    <form action="proses_pembayaran.php" method="POST" onsubmit="return confirm('Yakin membatalkan transaksi?');">
+        <input type="hidden" name="id_transaksi" value="<?= $data['id_transaksi']; ?>">
+        <input type="hidden" name="action" value="cancel">
+        <input type="hidden" name="referer" value="<?= isset($_GET['return']) ? htmlspecialchars($_GET['return'], ENT_QUOTES) : (isset($_SERVER['HTTP_REFERER']) ? htmlspecialchars($_SERVER['HTTP_REFERER'], ENT_QUOTES) : 'pesanan_user.php') ?>">
+        <button type="submit" class="btn" style="background:#ff7aa3; margin-top:10px;">Batal</button>
+    </form>
 </div>
 
 </body>

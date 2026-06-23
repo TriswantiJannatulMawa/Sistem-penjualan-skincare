@@ -1,6 +1,14 @@
 <?php
 include '../includes/conn.php';
 
+// Handle cancel action: set status to 'Dibatalkan' and redirect to produk_user.php
+if (isset($_POST['action']) && $_POST['action'] === 'cancel') {
+    $id_cancel = $_POST['id_transaksi'];
+    mysqli_query($conn, "UPDATE transaksi SET status_pembayaran='Dibatalkan' WHERE id_transaksi='$id_cancel'");
+    header('Location: produk_user.php');
+    exit;
+}
+
 $id = $_POST['id_transaksi'];
 
 // Ambil data file gambar yang diupload
