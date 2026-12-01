@@ -1,234 +1,240 @@
 <?php
 session_start();
-include "../conn.php";
 
-if (!isset($_SESSION['id_pelanggan'])) {
+if (!isset($_SESSION['user']) || $_SESSION['role'] !== 'pelanggan') {
     header("Location: ../login.php");
     exit;
 }
 
-// ambil data produk dari database
-$data = mysqli_query($conn, "SELECT * FROM produk");
+include '../includes/conn.php';
+
+// SEARCH PRODUK
+$search = $_GET['search'] ?? '';
+
+if($search != ''){
+    $query = mysqli_query($conn, "
+        SELECT *
+        FROM produk
+        WHERE nama_produk LIKE '%$search%'
+        ORDER BY id_produk DESC
+    ");
+} else {
+    $query = mysqli_query($conn, "
+        SELECT *
+        FROM produk
+        ORDER BY id_produk DESC
+    ");
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<title>Produk Skincare</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Katalog Produk - MAARS Beauty</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link rel="stylesheet" href="../assets/css/sidebar.css">
 
-<link rel="stylesheet" href="style.css">
+    <style>
+        /* Reset & Dasar */
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background-color: #fbf6f8;
+            display: flex;
+            margin: 0;
+        }
 
-<style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-  font-family: 'Poppins', sans-serif;
-}
+        .main {
+            flex: 1;
+            padding: 40px;
+            height: 100vh;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
 
-body {
-  background: #ffe5ec;
-  display: flex;
-}
+        /* Header */
+        .topbar-modern {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 35px;
+            gap: 20px;
+        }
 
-/* SIDEBAR */
-.sidebar {
-  width: 240px;
-  background: #fff;
-  height: 100vh;
-  padding: 20px;
-  box-shadow: 2px 0 10px rgba(0,0,0,0.05);
-}
+        .header-text h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 30px;
+            color: #1a0a12;
+            margin-bottom: 6px;
+        }
 
-.sidebar h2 {
-  color: #ff7aa2;
-  margin-bottom: 30px;
-}
+        .header-text p {
+            color: #8a6070;
+            font-size: 14px;
+            margin: 0;
+        }
 
-.menu {
-  list-style: none;
-}
+        /* Search */
+        .search-form {
+            display: flex;
+            align-items: center;
+            background: white;
+            border-radius: 18px;
+            padding: 6px;
+            width: 420px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+        }
 
-.menu li {
-  margin-bottom: 10px;
-}
+        .search-form input {
+            flex: 1;
+            border: none;
+            outline: none;
+            padding: 14px 18px;
+            font-size: 14px;
+            background: transparent;
+            font-family: 'DM Sans', sans-serif;
+            color: #1a0a12;
+        }
 
-.menu a {
-  display: block;
-  padding: 12px;
-  border-radius: 10px;
-  text-decoration: none;
-  color: black;
-}
+        .search-form button {
+            width: 50px;
+            height: 50px;
+            border: none;
+            border-radius: 14px;
+            background: #ff4f81;
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
 
-.menu a:hover,
-.menu a.active {
-  background: #ffe6ee;
-  color: #ff4f81;
-}
+        /* Grid Produk */
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 25px;
+        }
 
-/* MAIN */
-.main {
-  flex: 1;
-  padding: 25px;
-}
+        .product-card {
+            background: white;
+            border-radius: 22px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+            border: 1px solid rgba(240, 221, 229, 0.4);
+            display: flex;
+            flex-direction: column;
+            transition: 0.3s;
+        }
 
-/* TOPBAR */
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 20px;
-  align-items: center;
-}
+        .product-card img {
+            width: 100%;
+            height: 220px;
+            object-fit: cover;
+            border-radius: 16px;
+            margin-bottom: 15px;
+        }
 
-.search {
-  width: 250px;
-  padding: 8px;
-  border-radius: 8px;
-  border: 1px solid #ddd;
-}
+        .product-card h4 {
+            font-size: 17px;
+            color: #1a0a12;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
 
-/* GRID PRODUK */
-.product-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px,1fr));
-  gap: 20px;
-}
+        .price {
+            color: #ff4f81;
+            font-weight: 700;
+            font-size: 17px;
+            margin-bottom: 15px;
+        }
 
-/* CARD */
-.product-card {
-  background: white;
-  border-radius: 15px;
-  padding: 15px;
-  box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-  transition: 0.3s;
-}
+        /* Button */
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: auto;
+        }
 
-.product-card:hover {
-  transform: translateY(-5px);
-}
+        .btn-beli, 
+        .btn-keranjang, 
+        .btn-disabled {
+            width: 100%;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            font-family: 'DM Sans', sans-serif;
+            text-align: center;
+            transition: 0.3s;
+        }
 
-/* GAMBAR */
-.product-card img {
-  width: 100%;
-  height: 180px;
-  object-fit: cover;
-  border-radius: 10px;
-}
+        .btn-beli {
+            background: #ff4f81;
+            color: white;
+            box-shadow: 0 4px 10px rgba(255, 79, 129, 0.25);
+        }
 
-/* TEXT */
-.product-card h4 {
-  margin: 10px 0 5px;
-  font-size: 15px;
-}
+        .btn-keranjang {
+            background: white;
+            color: #ff4f81;
+            border: 1.5px solid #ff4f81;
+        }
 
-.price {
-  color: #ff4f81;
-  font-weight: bold;
-  margin-bottom: 10px;
-}
-
-/* BUTTON */
-.btn-group {
-  display: flex;
-  gap: 5px;
-}
-
-.btn {
-  flex: 1;
-  background: #ff7aa2;
-  color: white;
-  padding: 8px;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.btn:hover {
-  background: #ff4f81;
-}
-
-.btn-outline {
-  flex: 1;
-  background: transparent;
-  border: 1px solid #ff7aa2;
-  color: #ff7aa2;
-  padding: 8px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.btn-outline:hover {
-  background: #ffe6ee;
-}
-</style>
+        .btn-disabled {
+            background: #eee;
+            color: #999;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 
 <body>
+    <?php include '../includes/sidebar_user.php'; ?>
 
-<!-- SIDEBAR -->
-<div class="sidebar">
-  <h2>MAARS Beauty</h2>
-  <ul class="menu">
-    <li><a href="dashboard.php">Dashboard</a></li>
-    <li><a href="produk_user.php" class="active">Produk</a></li>
-    <li><a href="keranjang.php">Keranjang</a></li>
-    <li><a href="pesanan_user.php">Pesanan Saya</a></li>
-    <li><a href="profil.php">Profil</a></li>
-  </ul>
-</div>
-
-<!-- MAIN -->
-<div class="main">
-
-  <div class="topbar">
-    <h3>Produk Skincare</h3>
-    <input type="text" class="search" placeholder="Cari produk...">
-  </div>
-
-  <!-- GRID PRODUK -->
-  <div class="product-grid">
-
-    <?php if(mysqli_num_rows($data) > 0){ ?>
-      <?php while($row = mysqli_fetch_assoc($data)) { ?>
-
-        <div class="product-card">
-          <img src="../gambar/<?= $row['gambar']; ?>">
-
-          <h4><?= $row['nama_produk']; ?></h4>
-
-          <p class="price">
-            Rp<?= number_format($row['harga']); ?>
-          </p>
-
-          <div class="btn-group">
-
-            <!-- MASUK KERANJANG -->
-            <form action="check_out.php" method="GET">
-              <input type="hidden" name="id_produk" value="<?= $row['id_produk']; ?>">
-              <button type="submit" class="btn">Beli</button>
+    <div class="main">
+        <div class="topbar-modern">
+            <div class="header-text">
+                <h1>Produk Skincare</h1>
+                <p>Pilih produk terbaik untuk kulit cantikmu ✨</p>
+            </div>
+            <form method="GET" class="search-form">
+                <input type="text" name="search" placeholder="Cari produk skincare..." value="<?= htmlspecialchars($search); ?>">
+                <button type="submit">🔍</button>
             </form>
-
-            <!-- MASUK KERANJANG -->
-            <form action="proses_keranjang.php" method="POST">
-              <input type="hidden" name="id_produk" value="<?= $row['id_produk']; ?>">
-              <button class="btn-outline">Keranjang</button>
-            </form>
-
-
-          </div>
         </div>
 
-      <?php } ?>
-    <?php } else { ?>
-      <p>Belum ada produk tersedia</p>
-    <?php } ?>
+        <div class="product-grid">
+            <?php if(mysqli_num_rows($query) > 0): ?>
+                <?php while($row = mysqli_fetch_assoc($query)): ?>
+                <div class="product-card">
+                    <img src="../assets/gambar/<?= $row['gambar']; ?>" alt="<?= $row['nama_produk']; ?>">
+                    <h4><?= $row['nama_produk']; ?></h4>
+                    <p class="price">Rp <?= number_format($row['harga'], 0, ',', '.'); ?></p>
 
-  </div>
-
-</div>
-
+                    <div class="action-buttons">
+                        <?php if($row['stok'] > 0): ?>
+                            <form action="check_out.php" method="POST" style="flex:1;">
+                                <input type="hidden" name="id_produk" value="<?= $row['id_produk']; ?>">
+                                <button type="submit" class="btn-beli">Beli</button>
+                            </form>
+                            <form action="proses_keranjang.php" method="POST" style="flex:1;">
+                                <input type="hidden" name="id_produk" value="<?= $row['id_produk']; ?>">
+                                <button type="submit" class="btn-keranjang">Keranjang</button>
+                            </form>
+                        <?php else: ?>
+                            <button class="btn-disabled">Stok Habis</button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endwhile; ?>
+            <?php else: ?>
+                <div class="empty-state"><h3>Produk tidak ditemukan 😢</h3></div>
+            <?php endif; ?>
+        </div>
+    </div>
 </body>
 </html>

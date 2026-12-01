@@ -1,316 +1,409 @@
-<?php 
-include '../conn.php'; 
+<?php
+session_start();
 
+if (!isset($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
+    header("Location: ../login.php");
+    exit;
+}
+
+include '../includes/conn.php';
+
+// 1. Statistik Global
+
+$q_penjualan = mysqli_query($conn, "
+    SELECT SUM(total_harga) as total 
+    FROM transaksi 
+    WHERE status_pembayaran = 'Lunas'
+");
+
+$total_penjualan = mysqli_fetch_assoc($q_penjualan)['total'] ?? 0;
+
+$q_pesanan = mysqli_query($conn, "
+    SELECT COUNT(*) as total 
+    FROM transaksi
+");
+
+$total_pesanan = mysqli_fetch_assoc($q_pesanan)['total'];
+
+$q_pelanggan = mysqli_query($conn, "
+    SELECT COUNT(*) as total 
+    FROM pelanggan
+");
+
+$total_pelanggan = mysqli_fetch_assoc($q_pelanggan)['total'];
+
+$q_konsul = mysqli_query($conn, "
+    SELECT COUNT(*) as total 
+    FROM booking
+");
+
+$total_konsul = mysqli_fetch_assoc($q_konsul)['total'];
+
+// 2. Pesanan Terbaru
+
+$q_pesanan_baru = mysqli_query($conn, "
+    SELECT t.*, p.nama 
+    FROM transaksi t
+    JOIN pelanggan p 
+    ON t.id_pelanggan = p.id_pelanggan
+    ORDER BY t.tgl_transaksi DESC
+    LIMIT 4
+");
+
+// 3. Stok Menipis
+
+$q_stok = mysqli_query($conn, "
+    SELECT * 
+    FROM produk
+    WHERE stok <= 5
+    ORDER BY stok ASC
+");
+
+$ada_stok_menipis = mysqli_num_rows($q_stok) > 0;
+
+// 4. Booking Konsultasi
+
+$q_jadwal_hari_ini = mysqli_query($conn, "
+    SELECT b.*, p.nama, j.jam_mulai
+    FROM booking b
+    JOIN jadwal j 
+    ON b.id_jadwal = j.id_jadwal
+    JOIN pelanggan p
+    ON b.id_pelanggan = p.id_pelanggan
+    WHERE b.status = 'Menunggu'
+");
+
+$total_booking = mysqli_num_rows($q_jadwal_hari_ini);
+$ada_jadwal = $total_booking > 0;
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <title>Dashboard Skincare</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <!-- Google Font -->
-  <<link rel="stylesheet" type="text/css" href="style.css">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-      font-family: 'Poppins', sans-serif;
-    }
+<title>Dashboard Admin - MAARS Beauty</title>
 
-    body {
-      background: #ffe5ec;
-      display: flex;
-    }
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 
-    /* SIDEBAR */
-    .sidebar {
-      width: 240px;
-      background: #fff;
-      height: 100vh;
-      padding: 20px;
-      box-shadow: 2px 0 10px rgba(0,0,0,0.05);
-    }
+<link rel="stylesheet" href="../assets/css/global.css">
+<link rel="stylesheet" href="../assets/css/sidebar.css">
 
-    .sidebar h2 {
-      color: #ff7aa2;
-      margin-bottom: 30px;
-    }
+<style>
 
-    .menu {
-      list-style: none;
-    }
+body{
+    font-family:'DM Sans',sans-serif;
+    background:#fbf6f8;
+    display:flex;
+}
 
-    .menu-container {
-    display: inline-block;
-    padding: 12px 24px;
-    
-    color: black; /* Warna teks */
-    
-    /* Menghilangkan garis bawah khas link */
-    text-decoration: none;
-    
-    /* Tipografi & Bentuk */
-    font-family: sans-serif;
-    font-weight: bold;
-    border-radius: 8px;
-    }
+.main{
+    flex:1;
+    padding:40px;
+    height:100vh;
+    overflow-y:auto;
+}
 
-    .menu a {
-      padding: 12px;
-      border-radius: 10px;
-      margin-bottom: 10px;
-      cursor: pointer;
-      transition: 0.3s;
+.topbar-modern{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:30px;
+}
 
-    }
+.header-text h1{
+    font-family:'Playfair Display',serif;
+    font-size:32px;
+    color:#1a0a12;
+    margin-bottom:6px;
+}
 
-    .menu a:hover {
-      background: #ffe6ee;
-      color: #ff4f81;
-    }
+.header-text p{
+    color:#8a6070;
+    font-size:14px;
+}
 
-    /* MAIN */
-    .main {
-      flex: 1;
-      padding: 25px;
-    }
+.stats-grid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:20px;
+    margin-bottom:30px;
+}
 
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 25px;
-    }
+.stat-card{
+    background:white;
+    padding:25px;
+    border-radius:20px;
+    border:1px solid rgba(240,221,229,.4);
+    box-shadow:0 4px 15px rgba(0,0,0,.03);
+}
 
-    .search {
-      width: 300px;
-      padding: 10px;
-      border-radius: 10px;
-      border: 1px solid #ddd;
-    }
+.icon-box{
+    width:40px;
+    height:40px;
+    border-radius:10px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:15px;
+    font-size:18px;
+}
 
-    .user {
-      font-weight: 500;
-    }
+.bg-yellow{ background:#fff5e6; }
+.bg-pink{ background:#ffe5ec; }
+.bg-purple{ background:#f3e8ff; }
+.bg-green{ background:#eaffea; }
 
-    /* CARDS */
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 15px;
-      margin-bottom: 25px;
-    }
+.stat-card h4{
+    color:#8a6070;
+    font-size:11px;
+    text-transform:uppercase;
+    margin-bottom:8px;
+}
 
-    .card {
-      background: #fff;
-      padding: 15px;
-      border-radius: 15px;
-      box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-    }
+.stat-card p{
+    font-size:24px;
+    font-weight:700;
+    color:#1a0a12;
+}
 
-    .card h4 {
-      color: #888;
-      font-size: 14px;
-    }
+.content-grid{
+    display:grid;
+    grid-template-columns:2fr 1fr;
+    gap:25px;
+}
 
-    .card p {
-      font-size: 20px;
-      font-weight: bold;
-      margin-top: 5px;
-    }
+.content-card{
+    background:white;
+    padding:25px;
+    border-radius:20px;
+    border:1px solid rgba(240,221,229,.4);
+    box-shadow:0 4px 15px rgba(0,0,0,.03);
+}
 
-    /* CONTENT */
-    .content {
-      display: grid;
-      grid-template-columns: 2fr 1fr;
-      gap: 20px;
-    }
+.card-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:20px;
+}
 
-    .box {
-      background: #fff;
-      padding: 20px;
-      border-radius: 15px;
-      box-shadow: 0 5px 15px rgba(0,0,0,0.05);
-    }
+.card-header h3{
+    font-family:'Playfair Display',serif;
+    font-size:20px;
+}
 
-    .box h3 {
-        margin-bottom:15px;
-    }
+.card-header a{
+    color:#ff4f81;
+    text-decoration:none;
+    font-size:13px;
+}
 
-    /* CHART PLACEHOLDER */
-    .chart {
-      height: 200px;
-      background: linear-gradient(120deg, #ffd1dc, #ffe6ee);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #ff4f81;
-      font-weight: bold;
-    }
+.order-list{
+    display:flex;
+    flex-direction:column;
+    gap:15px;
+}
 
-    /* CONSULTATION */
-    .consultation-item {
-      display: flex;
-      justify-content: space-between;
-      margin-bottom: 15px;
-      font-size: 14px;
-    }
+.order-item{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    border-bottom:1px solid #f5f5f5;
+    padding-bottom:15px;
+}
 
-    .btn {
-      background: #ff7aa2;
-      color: white;
-      padding: 8px 12px;
-      border-radius: 8px;
-      border: none;
-      cursor: pointer;
-    }
+.order-item:last-child{
+    border:none;
+    padding-bottom:0;
+}
 
-    .btn:hover {
-      background: #ff4f81;
-    }
+.order-info h5{
+    font-size:14px;
+}
 
-    /* TABLE */
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 10px;
-    }
+.order-info p{
+    font-size:12px;
+    color:#8a6070;
+}
 
-    table th, table td {
-      padding: 10px;
-      border-bottom: 1px solid #eee;
-      text-align: left;
-      font-size: 14px;
-    }
+.order-price{
+    color:#ff4f81;
+    font-weight:600;
+}
 
-    /* PROMO */
-    .promo {
-      background: linear-gradient(120deg, #ff9bb3, #ffd1dc);
-      color: white;
-      text-align: center;
-    }
+.stok-item{
+    display:flex;
+    justify-content:space-between;
+    margin-bottom:15px;
+}
 
-    .promo h2 {
-      font-size: 30px;
-    }
+.stok-sisa{
+    background:#fef2f2;
+    color:#ef4444;
+    padding:2px 8px;
+    border-radius:6px;
+    font-size:12px;
+    font-weight:600;
+}
 
-  </style>
+.empty-state{
+    text-align:center;
+    padding:25px 10px;
+}
+
+.empty-icon{
+    font-size:35px;
+    margin-bottom:10px;
+}
+
+.notif-booking{
+    color:#ff4f81;
+    font-weight:600;
+    font-size:15px;
+}
+
+</style>
 </head>
+
 <body>
 
-  <!-- SIDEBAR -->
-  <div class="sidebar">
-    <h2>MAARS Beauty</h2>
-    <ul class="menu">
-    <li>
-      <a href="dashboard.php" class="menu-container">Dashboard</a>
-      </li>
-      <li>
-      <a href="produk.php" class="menu-container">Produk</a>
-      </li>
-      <li>
-      <a href="pesanan.php" class="menu-container">Pesanan</a>
-      </li>
-      <li>
-      <a href="konsultasi.php" class="menu-container">Konsultasi</a>
-      </li>
-      <li>
-      <a href="laporan.php" class="menu-container">Laporan</a>
-      </li>
-    </ul>
-  </div>
+<?php include '../includes/sidebar_admin.php'; ?>
 
-  <!-- MAIN -->
-  <div class="main">
+<div class="main">
 
-    <!-- TOPBAR -->
-    <div class="topbar">
-      <input type="text" class="search" placeholder="Cari produk...">
-      <div class="user">Halo, Admin 👋</div>
+    <div class="topbar-modern">
+        <div class="header-text">
+            <h1>Dashboard</h1>
+            <p>Selamat datang kembali, Admin 👋</p>
+        </div>
     </div>
 
-    <!-- CARDS -->
-    <div class="cards">
-      <div class="card">
-        <h4>Total Penjualan</h4>
-        <p>Rp12.000.000</p>
-      </div>
-      <div class="card">
-        <h4>Total Pesanan</h4>
-        <p>120</p>
-      </div>
-      <div class="card">
-        <h4>Total Pelanggan</h4>
-        <p>89</p>
-      </div>
-      <div class="card">
-        <h4>Konsultasi</h4>
-        <p>15</p>
-      </div>
-    </div>
+    <div class="stats-grid">
 
-    <!-- CONTENT -->
-    <div class="content">
-
-      <!-- LEFT -->
-      <div>
-        <div class="box">
-          <h3>Grafik Penjualan</h3>
-          <div class="chart">Chart Area</div>
+        <div class="stat-card">
+            <div class="icon-box bg-yellow">💰</div>
+            <h4>Total Penjualan</h4>
+            <p>Rp <?= number_format($total_penjualan,0,',','.'); ?></p>
         </div>
 
-        <div class="box" style="margin-top:20px;">
-          <h3>Pesanan Terbaru</h3>
-          <table>
-            <tr>
-              <th>ID</th>
-              <th>Nama</th>
-              <th>Status</th>
-              <th>Total</th>
-            </tr>
-            <tr>
-              <td>#001</td>
-              <td>Aulia</td>
-              <td>Selesai</td>
-              <td>Rp200.000</td>
-            </tr>
-            <tr>
-              <td>#002</td>
-              <td>Nadya</td>
-              <td>Diproses</td>
-              <td>Rp150.000</td>
-            </tr>
-          </table>
+        <div class="stat-card">
+            <div class="icon-box bg-pink">📦</div>
+            <h4>Total Pesanan</h4>
+            <p><?= $total_pesanan; ?></p>
         </div>
-      </div>
 
-      <!-- RIGHT -->
-      <div>
-        <div class="box">
-          <h3>Konsultasi Mendatang</h3>
-
-          <div class="consultation-item">
-            <span>Nadya - 10:00</span>
-            <button class="btn">Detail</button>
-          </div>
-
-          <div class="consultation-item">
-            <span>Putri - 13:00</span>
-            <button class="btn">Detail</button>
-          </div>
-          <div class="consultation-item">
-            <span>Putri - 13:00</span>
-            <button class="btn">Detail</button>
-          </div>
+        <div class="stat-card">
+            <div class="icon-box bg-purple">👥</div>
+            <h4>Total Pelanggan</h4>
+            <p><?= $total_pelanggan; ?></p>
         </div>
-      </div>
+
+        <div class="stat-card">
+            <div class="icon-box bg-green">💬</div>
+            <h4>Konsultasi</h4>
+            <p><?= $total_konsul; ?></p>
+        </div>
 
     </div>
 
-  </div>
+    <div class="content-grid">
+        <div class="content-card" style="grid-row: span 2;">
+            <div class="card-header">
+                <h3>Pesanan Terbaru</h3>
+                <a href="pesanan.php">Lihat semua →</a>
+            </div>
+
+            <?php if(mysqli_num_rows($q_pesanan_baru) > 0): ?>
+
+                <div class="order-list">
+
+                    <?php while($row = mysqli_fetch_assoc($q_pesanan_baru)): ?>
+
+                        <div class="order-item">
+
+                            <div class="order-info">
+                                <h5><?= $row['nama']; ?></h5>
+                                <p><?= date('d M Y H:i', strtotime($row['tgl_transaksi'])); ?></p>
+                            </div>
+
+                            <div class="order-price">
+                                Rp <?= number_format($row['total_harga'],0,',','.'); ?>
+                            </div>
+                        </div>
+                    <?php endwhile; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <div class="content-card">
+
+            <div class="card-header">
+                <h3>Stok Menipis ⚠️</h3>
+                <a href="produk.php">Kelola →</a>
+            </div>
+
+            <?php if($ada_stok_menipis): ?>
+
+                <?php while($row = mysqli_fetch_assoc($q_stok)): ?>
+
+                    <div class="stok-item">
+                        <span><?= $row['nama_produk']; ?></span>
+
+                        <span class="stok-sisa">
+                            Sisa <?= $row['stok']; ?>
+                        </span>
+                    </div>
+
+                <?php endwhile; ?>
+
+            <?php else: ?>
+
+                <div class="empty-state">
+                    <div class="empty-icon">✅</div>
+                    Stok aman semua
+                </div>
+
+            <?php endif; ?>
+
+        </div>
+
+        <div class="content-card">
+
+            <div class="card-header">
+                <h3>Konsultasi Hari Ini</h3>
+                <a href="konsultasi.php">Lihat →</a>
+            </div>
+
+            <?php if($ada_jadwal): ?>
+
+                <div class="empty-state">
+
+                    <div class="empty-icon"> 🔔 </div>
+
+                    <div class="notif-booking">
+                        Ada <?= $total_booking; ?> pelanggan yang booking konsultasi
+                    </div>
+
+                </div>
+
+            <?php else: ?>
+
+                <div class="empty-state">
+
+                    <div class="empty-icon"> 💬  </div>
+                    Belum ada booking konsultasi
+
+                </div>
+
+            <?php endif; ?>
+
+        </div>
+
+    </div>
+
+</div>
 
 </body>
 </html>

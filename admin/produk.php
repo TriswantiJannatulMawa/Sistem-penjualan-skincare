@@ -1,164 +1,460 @@
-<?php 
-include '../conn.php'; 
+<?php
+session_start();
 
-$data = mysqli_query($conn, "SELECT * FROM produk");
+// Cek apakah user sudah login dan rolenya admin
+if (!isset($_SESSION['user']) || $_SESSION['role'] !== 'admin') {
+    header("Location: ../login.php");
+    exit;
+}
+
+include '../includes/conn.php';
+
+
+// ======================================
+// SEARCH PRODUK
+// ======================================
+$search = $_GET['search'] ?? '';
+
+if($search != ''){
+
+    $query = mysqli_query($conn, "
+        SELECT *
+        FROM produk
+        WHERE nama_produk LIKE '%$search%'
+        ORDER BY id_produk DESC
+    ");
+
+}else{
+
+    $query = mysqli_query($conn, "
+        SELECT *
+        FROM produk
+        ORDER BY id_produk DESC
+    ");
+}
 ?>
 
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<title>Produk Admin</title>
 
-<link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Produk - MAARS Beauty</title>
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="../assets/css/global.css">
+<link rel="stylesheet" href="../assets/css/sidebar.css">
 
 <style>
-/* (SEMUA CSS KAMU TETAP, TIDAK DIUBAH) */
-* { 
-  margin:0; 
-  padding:0; 
-  box-sizing:border-box; 
-  font-family:'Poppins',sans-serif; 
-  }
-body { 
-  background:#ffe5ec; 
-  display:flex; }
 
-.sidebar {
-  width:240px; 
-  background:#fff; 
-  height:100vh; 
-  padding:20px;
-  box-shadow:2px 0 10px rgba(0,0,0,0.05);
-}
-.sidebar h2 { 
-  color:#ff7aa2; 
-  margin-bottom:30px;
- }
-
-.menu { list-style:none; }
-.menu-container {
-  display:inline-block; 
-  padding:12px 24px; 
-  color:black;
-  text-decoration:none; 
-  font-weight:bold; 
-  border-radius:8px;
-}
-.menu a:hover { 
-  background:#ffe6ee; 
-  color:#ff4f81; }
-
-.main { 
-  flex:1; 
-  padding:25px;
+body{
+    font-family:'DM Sans',sans-serif;
+    background-color:#fbf6f8;
+    display:flex;
 }
 
-.topbar {
-  display:flex; 
-  justify-content:space-between; 
-  margin-bottom:25px;
+.main{
+    flex:1;
+    padding:40px;
+    height:100vh;
+    overflow-y:auto;
 }
 
-.btn-tambah {
-  background:#ff7aa2; 
-  color:white; 
-  padding:8px 15px;
-  border:none; 
-  border-radius:6px; 
-  text-decoration:none;
-}
-.btn-tambah:hover { background:#ff4f81; }
 
-.box {
-  background:#fff; 
-  padding:20px; 
-  border-radius:15px;
-  box-shadow:0 5px 15px rgba(0,0,0,0.05);
+/* TOPBAR */
+.topbar-modern{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:30px;
+    gap:20px;
 }
 
-table { 
-  width:100%; 
-  border-collapse:collapse; 
-  margin-top:10px;
-}
-th, td { 
-  padding:10px; 
-  border-bottom:1px solid #eee;
+.header-text h1{
+    font-family:'Playfair Display',serif;
+    font-size:30px;
+    color:#1a0a12;
+    margin-bottom:6px;
 }
 
-.btn {
-  background:#ff7aa2; 
-  color:white; 
-  padding:5px 10px;
-  border:none; 
-  border-radius:6px; 
-  text-decoration:none;
+.header-text p{
+    color:#8a6070;
+    font-size:14px;
 }
+
+
+/* ACTION */
+.header-actions{
+    display:flex;
+    align-items:center;
+    gap:15px;
+}
+
+
+/* SEARCH BAR */
+.search-form{
+    display:flex;
+    align-items:center;
+    background:white;
+    border-radius:18px;
+    padding:6px;
+    width:420px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.04);
+}
+
+.search-form input{
+    flex:1;
+    border:none;
+    outline:none;
+    padding:14px 18px;
+    font-size:14px;
+    background:transparent;
+    font-family:'DM Sans',sans-serif;
+    color:#1a0a12;
+}
+
+.search-form button{
+    width:50px;
+    height:50px;
+    border:none;
+    border-radius:14px;
+    background:#ff4f81;
+    color:white;
+    font-size:18px;
+    cursor:pointer;
+    transition:0.3s;
+}
+
+.search-form button:hover{
+    background:#e63e6d;
+    transform:scale(1.05);
+}
+
+
+/* BUTTON TAMBAH */
+.btn-add{
+    background:#ff4f81;
+    color:white;
+    text-decoration:none;
+    padding:14px 20px;
+    border-radius:14px;
+    font-size:14px;
+    font-weight:600;
+    transition:0.3s;
+    white-space:nowrap;
+}
+
+.btn-add:hover{
+    background:#e63e6d;
+}
+
+
+/* CARD */
+.card-box{
+    background:#ffffff;
+    border-radius:22px;
+    padding:30px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.03);
+}
+
+.card-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:20px;
+}
+
+.card-header h3{
+    font-family:'Playfair Display',serif;
+    font-size:20px;
+    color:#1a0a12;
+}
+
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    text-align:left;
+    padding:15px 10px;
+    color:#a08892;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.5px;
+    border-bottom:2px solid #f0f0f0;
+}
+
+td{
+    padding:16px 10px;
+    border-bottom:1px solid #f5f5f5;
+    font-size:14px;
+    color:#444;
+    vertical-align:middle;
+}
+
+tbody tr:hover{
+    background:#fcfcfc;
+}
+
+
+/* IMAGE */
+.product-img{
+    width:55px;
+    height:55px;
+    border-radius:12px;
+    object-fit:cover;
+    border:1px solid #eee;
+}
+
+
+/* PRODUCT */
+.product-name{
+    font-weight:600;
+    color:#1a0a12;
+}
+
+
+/* BADGE */
+.badge-stok{
+    background:#eaffea;
+    color:#2ecc71;
+    padding:7px 12px;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:600;
+    display:inline-block;
+}
+
+.badge-stok.tipis{
+    background:#fff5e6;
+    color:#f39c12;
+}
+
+
+/* BUTTON AKSI */
+.btn-action{
+    padding:8px 12px;
+    border-radius:8px;
+    font-size:12px;
+    font-weight:600;
+    text-decoration:none;
+    margin-right:5px;
+    transition:0.3s;
+}
+
+.btn-edit{
+    background:#fdf2f6;
+    color:#ff4f81;
+}
+
+.btn-edit:hover{
+    background:#ff4f81;
+    color:white;
+}
+
+.btn-delete{
+    background:#fef2f2;
+    color:#ef4444;
+}
+
+.btn-delete:hover{
+    background:#ef4444;
+    color:white;
+}
+
+
+/* EMPTY */
+.empty{
+    text-align:center;
+    padding:40px;
+    color:#8a6070;
+}
+
 </style>
+
 </head>
 
 <body>
 
-<div class="sidebar">
-    <h2>MAARS Beauty</h2>
-    <ul class="menu">
-    <li>
-      <a href="dashboard.php" class="menu-container">Dashboard</a>
-      </li>
-      <li>
-      <a href="produk.php" class="menu-container">Produk</a>
-      </li>
-      <li>
-      <a href="pesanan.php" class="menu-container">Pesanan</a>
-      </li>
-      <li>
-      <a href="konsultasi.php" class="menu-container">Konsultasi</a>
-      </li>
-      <li>
-      <a href="laporan.php" class="menu-container">Laporan</a>
-      </li>
-    </ul>
-  </div>
+<?php include '../includes/sidebar_admin.php'; ?>
 
 <div class="main">
 
-  <div class="topbar">
-    <a href="tambah_produk.php" class="btn-tambah">+ Tambah Produk</a>
-    <div>Halo, Admin 👋</div>
-  </div>
+    <div class="topbar-modern">
 
-  <div class="box">
-    <h3>Data Produk</h3>
+        <div class="header-text">
 
-    <table>
-      <tr>
-        <th>ID</th>
-        <th>Gambar</th>
-        <th>Nama</th>
-        <th>Harga</th>
-        <th>Stok</th>
-        <th>Aksi</th>
-      </tr>
+            <h1>Daftar Produk</h1>
 
-      <?php while($row = mysqli_fetch_assoc($data)) { ?>
-      <tr>
-        <td><?= $row['id_produk']; ?></td>
-        <td>
-          <img src="../gambar/<?= $row['gambar']; ?>" width="60">
-        </td>
-        <td><?= $row['nama_produk']; ?></td>
-        <td>Rp<?= number_format($row['harga']); ?></td>
-        <td><?= $row['stok']; ?></td>
-        <td>
-          <a href="hapus_produk.php?id=<?= $row['id_produk']; ?>" class="btn">Hapus</a>
-          <a href="edit_produk.php?id=<?= $row['id_produk']; ?>" class="btn">Edit</a>
-        </td>
-      </tr>
-      <?php } ?>
+            <p>
+                Kelola katalog dan stok skincare MAARS Beauty 🛍️
+            </p>
 
-    </table>
-  </div>
+        </div>
+
+
+        <div class="header-actions">
+
+            <!-- SEARCH -->
+            <form method="GET" class="search-form">
+
+                <input
+                    type="text"
+                    name="search"
+                    placeholder="Cari produk skincare..."
+                    value="<?= $_GET['search'] ?? ''; ?>"
+                >
+
+                <button type="submit">
+                    🔍
+                </button>
+
+            </form>
+
+
+            <!-- BUTTON -->
+            <a href="tambah_produk.php" class="btn-add">
+
+                + Tambah Baru
+
+            </a>
+
+        </div>
+
+    </div>
+
+
+
+    <!-- TABLE -->
+    <div class="card-box">
+
+        <div class="card-header">
+
+            <h3>Semua Produk</h3>
+
+        </div>
+
+
+        <table>
+
+            <thead>
+
+                <tr>
+
+                    <th width="5%">No</th>
+                    <th width="10%">Foto</th>
+                    <th width="30%">Nama Produk</th>
+                    <th width="15%">Harga</th>
+                    <th width="15%">Stok</th>
+                    <th width="25%">Aksi</th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+            <?php
+            if(mysqli_num_rows($query) > 0){
+
+                $no = 1;
+
+                while($row = mysqli_fetch_assoc($query)){
+
+                    $stok_class = (
+                        $row['stok'] > 5
+                    ) ? 'badge-stok' : 'badge-stok tipis';
+            ?>
+
+                <tr>
+
+                    <td><?= $no++; ?></td>
+
+                    <td>
+
+                        <img
+                            src="../assets/gambar/<?= $row['gambar']; ?>"
+                            class="product-img"
+                        >
+
+                    </td>
+
+                    <td class="product-name">
+
+                        <?= $row['nama_produk']; ?>
+
+                    </td>
+
+                    <td style="font-weight:600;">
+
+                        Rp <?= number_format(
+                            $row['harga'],
+                            0,
+                            ',',
+                            '.'
+                        ); ?>
+
+                    </td>
+
+                    <td>
+
+                        <span class="<?= $stok_class; ?>">
+
+                            <?= $row['stok']; ?> Unit
+
+                        </span>
+
+                    </td>
+
+                    <td>
+
+                        <a
+                            href="edit_produk.php?id=<?= $row['id_produk']; ?>"
+                            class="btn-action btn-edit"
+                        >
+                            Edit
+                        </a>
+
+                        <a
+                            href="hapus_produk.php?id=<?= $row['id_produk']; ?>"
+                            class="btn-action btn-delete"
+                            onclick="return confirm('Yakin ingin menghapus produk ini?')"
+                        >
+                            Hapus
+                        </a>
+
+                    </td>
+
+                </tr>
+
+            <?php
+                }
+            }else{
+            ?>
+
+                <tr>
+
+                    <td colspan="6" class="empty">
+
+                        Produk tidak ditemukan 😢
+
+                    </td>
+
+                </tr>
+
+            <?php } ?>
+
+            </tbody>
+
+        </table>
+
+    </div>
 
 </div>
 
